@@ -33,6 +33,16 @@ if (menuButton && mainNav) {
 }
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!reducedMotion && 'IntersectionObserver' in window) {
+  const animatedSections = document.querySelectorAll('.home-hero, .human-section, .traffic-section');
+  const motionObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => entry.target.classList.toggle('motion-paused', !entry.isIntersecting));
+  }, { rootMargin: '100px 0px' });
+  animatedSections.forEach(section => {
+    section.classList.add('motion-paused');
+    motionObserver.observe(section);
+  });
+}
 const revealItems = document.querySelectorAll('.reveal');
 if ('IntersectionObserver' in window && !reducedMotion) {
   document.documentElement.classList.add('motion-ready');
@@ -55,9 +65,24 @@ if ('IntersectionObserver' in window && !reducedMotion) {
 }
 
 const video = document.querySelector('.city-video');
-if (video && reducedMotion) {
-  video.pause();
-  video.removeAttribute('autoplay');
+if (video && !reducedMotion) {
+  const source = video.querySelector('source[data-src]');
+  const startVideo = () => {
+    if (source && !source.hasAttribute('src')) {
+      source.src = source.dataset.src;
+      video.load();
+    }
+    video.play().catch(() => {});
+  };
+  if ('IntersectionObserver' in window) {
+    const videoObserver = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting) startVideo();
+      else video.pause();
+    }, { rootMargin: '200px 0px' });
+    videoObserver.observe(video);
+  } else {
+    startVideo();
+  }
 }
 
 const servicesScroll = document.querySelector('.services-scroll');
@@ -66,6 +91,7 @@ if (servicesScroll) {
   const serviceCount = servicesScroll.querySelector('.services-count');
   const showcaseMotion = window.matchMedia('(min-width: 901px) and (prefers-reduced-motion: no-preference)');
   let serviceFrame = 0;
+  let servicesVisible = false;
   const updateServices = () => {
     serviceFrame = 0;
     const enabled = showcaseMotion.matches;
@@ -82,8 +108,6 @@ if (servicesScroll) {
     servicesScroll.style.setProperty('--second-opacity', String(fadeIn));
     servicesScroll.style.setProperty('--first-rise', `${Math.round(fadeOut * -18)}px`);
     servicesScroll.style.setProperty('--second-rise', `${Math.round((1 - fadeIn) * 18)}px`);
-    servicesScroll.style.setProperty('--first-blur', `${(fadeOut * 3).toFixed(1)}px`);
-    servicesScroll.style.setProperty('--second-blur', `${((1 - fadeIn) * 3).toFixed(1)}px`);
     const activeIndex = progress >= 0.5 ? 1 : 0;
     serviceRows.forEach((row, index) => {
       row.classList.toggle('active', enabled && index === activeIndex);
@@ -94,11 +118,19 @@ if (servicesScroll) {
     if (serviceCount) serviceCount.textContent = enabled ? `0${activeIndex + 1} / 02` : '01 / 06';
   };
   const queueServices = () => {
-    if (!serviceFrame) serviceFrame = requestAnimationFrame(updateServices);
+    if (servicesVisible && !serviceFrame) serviceFrame = requestAnimationFrame(updateServices);
   };
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(entries => {
+      servicesVisible = entries[0].isIntersecting;
+      if (servicesVisible) queueServices();
+    }, { rootMargin: '300px 0px' }).observe(servicesScroll);
+  } else {
+    servicesVisible = true;
+  }
   window.addEventListener('scroll', queueServices, { passive: true });
-  window.addEventListener('resize', queueServices);
-  showcaseMotion.addEventListener('change', queueServices);
+  window.addEventListener('resize', updateServices);
+  showcaseMotion.addEventListener('change', updateServices);
   updateServices();
   const scrollToService = () => {
     const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
@@ -117,20 +149,13 @@ const form = document.querySelector('#contact-form');
 if (form) {
   const queryInterest = new URLSearchParams(location.search).get('interest');
   const select = form.querySelector('#interest');
+  const status = form.querySelector('.form-status');
   if (queryInterest && [...select.options].some(option => option.value === queryInterest)) select.value = queryInterest;
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    if (!form.reportValidity()) return;
-    const data = new FormData(form);
-    const name = String(data.get('name') || '').trim();
-    const email = String(data.get('email') || '').trim();
-    const company = String(data.get('company') || '').trim();
-    const interest = select.options[select.selectedIndex]?.textContent || '';
-    const message = String(data.get('message') || '').trim();
-    const subject = encodeURIComponent('Chathra website inquiry' + (interest && interest !== 'Choose an area' ? ': ' + interest : ''));
-    const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nCompany: ${company || 'Not provided'}\nInterested in: ${interest || 'Not selected'}\n\nMessage:\n${message}`);
-    window.location.href = `mailto:info.chathraadvertising@gmail.com?subject=${subject}&body=${body}`;
-  });
+  if (new URLSearchParams(location.search).get('sent') === '1') {
+    status.dataset.state = 'success';
+    status.textContent = 'Your message was sent. Thank you for contacting Chathra.';
+    status.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+  }
 }
 
 const comingSoon = document.querySelector('#coming-soon');
@@ -151,20 +176,26 @@ if (comingSoon && !reducedMotion && 'IntersectionObserver' in window) {
 document.querySelectorAll('.coming-wave-canvas, .contact-wave-canvas').forEach(waveCanvas => {
   const ctx = waveCanvas.getContext('2d', { alpha: false });
   const page = waveCanvas.parentElement;
+  const isContactWave = waveCanvas.classList.contains('contact-wave-canvas');
   const theme = Number(page.dataset.waveTheme || 1);
   const palettes = [
     ['#e72578', '#5747c5', '#08a9df'],
     ['#ce266f', '#624bc9', '#23b6d7'],
     ['#d72d62', '#7948b8', '#0daed4'],
   ];
-  let width = 0, height = 0, frame = 0;
+  let width = 0, height = 0, frame = 0, lastDraw = 0, isVisible = false, pixelRatio = 0;
   const resizeWave = () => {
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.6);
-    width = page.clientWidth;
-    height = page.clientHeight;
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.25);
+    const nextWidth = page.clientWidth;
+    const nextHeight = page.clientHeight;
+    if (width === nextWidth && height === nextHeight && pixelRatio === ratio) return false;
+    width = nextWidth;
+    height = nextHeight;
+    pixelRatio = ratio;
     waveCanvas.width = Math.round(width * ratio);
     waveCanvas.height = Math.round(height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return true;
   };
   const drawWave = (time = 0) => {
     ctx.fillStyle = page.classList.contains('contact-hero') ? '#08182b' : '#08090e';
@@ -177,8 +208,8 @@ document.querySelectorAll('.coming-wave-canvas, .contact-wave-canvas').forEach(w
       { base: .67, amp: .11, slope: -.04, phase: 4.1, color: colors[0] },
       { base: .76, amp: .12, slope: .06, phase: 5.2, color: colors[2] },
     ];
-    const threads = width < 700 ? 26 : 48;
-    const step = width < 700 ? 12 : 9;
+    const threads = isContactWave ? (width < 700 ? 14 : 24) : (width < 700 ? 18 : 28);
+    const step = width < 700 ? 18 : 14;
     groups.forEach((group, groupIndex) => {
       const gradient = ctx.createLinearGradient(0, 0, width, 0);
       gradient.addColorStop(0, group.color + '00');
@@ -206,15 +237,33 @@ document.querySelectorAll('.coming-wave-canvas, .contact-wave-canvas').forEach(w
     ctx.globalAlpha = 1;
   };
   resizeWave();
-  if (reducedMotion) drawWave(0);
-  else {
+  drawWave(0);
+  if (!reducedMotion) {
     const animateWave = timestamp => {
-      if (!document.hidden) drawWave(timestamp / 1000);
+      frame = 0;
+      if (document.hidden || !isVisible) return;
+      if (timestamp - lastDraw >= 1000 / (isContactWave ? 24 : 30)) {
+        drawWave(timestamp / 1000);
+        lastDraw = timestamp;
+      }
       frame = requestAnimationFrame(animateWave);
     };
-    frame = requestAnimationFrame(animateWave);
+    const startWave = () => {
+      if (!frame && !document.hidden && isVisible) frame = requestAnimationFrame(animateWave);
+    };
+    const stopWave = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    new IntersectionObserver(entries => {
+      isVisible = entries[0].isIntersecting;
+      if (isVisible) startWave(); else stopWave();
+    }).observe(page);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopWave(); else startWave();
+    });
   }
-  window.addEventListener('resize', () => { resizeWave(); if (reducedMotion) drawWave(0); }, { passive: true });
+  window.addEventListener('resize', () => { if (resizeWave()) drawWave(0); }, { passive: true });
 });
 
 const sectionTransitions = [
@@ -224,22 +273,36 @@ const sectionTransitions = [
 ].map(([from, to, exitVar, enterVar]) => ({ from: document.querySelector(from), to: document.querySelector(to), exitVar, enterVar }))
   .filter(pair => pair.from && pair.to);
 if (sectionTransitions.length && !reducedMotion) {
+  const transitionMotion = window.matchMedia('(min-width: 801px)');
   let transitionFrame = 0;
+  const geometry = sectionTransitions.map(pair => ({ ...pair, start: 0, travel: 1, lastProgress: NaN }));
+  const measureSectionTransitions = () => {
+    geometry.forEach(pair => {
+      const bounds = pair.from.getBoundingClientRect();
+      pair.start = bounds.top + window.scrollY + bounds.height * .08;
+      pair.travel = Math.max(1, bounds.height * .75);
+      pair.lastProgress = NaN;
+    });
+    updateSectionTransitions();
+  };
   const updateSectionTransitions = () => {
     transitionFrame = 0;
-    sectionTransitions.forEach(({ from, to, exitVar, enterVar }) => {
-      const start = from.offsetTop + from.offsetHeight * .08;
-      const travel = Math.max(1, from.offsetHeight * .75);
-      const progress = Math.min(1, Math.max(0, (window.scrollY - start) / travel));
+    if (!transitionMotion.matches) return;
+    geometry.forEach(pair => {
+      const progress = Math.min(1, Math.max(0, (window.scrollY - pair.start) / pair.travel));
       const eased = progress * progress * (3 - 2 * progress);
-      from.style.setProperty(exitVar, eased.toFixed(3));
-      to.style.setProperty(enterVar, eased.toFixed(3));
+      if (Math.abs(eased - pair.lastProgress) < .004) return;
+      pair.from.style.setProperty(pair.exitVar, eased.toFixed(3));
+      pair.to.style.setProperty(pair.enterVar, eased.toFixed(3));
+      pair.lastProgress = eased;
     });
   };
   const queueSectionTransitions = () => {
-    if (!transitionFrame) transitionFrame = requestAnimationFrame(updateSectionTransitions);
+    if (transitionMotion.matches && !transitionFrame) transitionFrame = requestAnimationFrame(updateSectionTransitions);
   };
   window.addEventListener('scroll', queueSectionTransitions, { passive: true });
-  window.addEventListener('resize', queueSectionTransitions);
-  updateSectionTransitions();
+  window.addEventListener('resize', measureSectionTransitions);
+  window.addEventListener('load', measureSectionTransitions, { once: true });
+  transitionMotion.addEventListener('change', measureSectionTransitions);
+  measureSectionTransitions();
 }

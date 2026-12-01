@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://chathraadvertising.web.lk/sitemap.xml
