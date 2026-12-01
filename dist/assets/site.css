@@ -408,15 +408,12 @@ body{background:#030b17}
 .human-visual-note{z-index:3;bottom:5%;font-size:.75rem;color:#fff;text-shadow:0 2px 12px #020914,0 0 22px #020914}
 @media(max-width:550px){.human-section.section-pad{padding:1.25rem 1rem}.human-panel::before{inset:-1rem -2%}.human-visual-note{bottom:7%;font-size:.55rem;white-space:normal;padding:0 1rem}}
 
-/* One uninterrupted navy backdrop from About through the closing invitation. */
-.home-dark-run{background:radial-gradient(circle at 88% 14%,#1b42615c 0%,transparent 33%),radial-gradient(circle at 9% 86%,#1235534d 0%,transparent 36%),linear-gradient(135deg,#020914 0%,#071a31 52%,#030d1c 100%)}
-.home-dark-run .about-section,.home-dark-run .soon-section,.home-dark-run .city-section,.home-main .home-dark-run .closing-section{background:transparent;color:#f7f5f0}
-.home-dark-run .soon-section .eyebrow,.home-dark-run .closing-section .eyebrow{color:#f0a279}
-.home-dark-run .soon-section .section-head.dark>p,.home-dark-run .soon-row p{color:#c4d1dc}
-.home-dark-run .soon-list,.home-dark-run .soon-row{border-color:#b5ccda38}
-.home-dark-run .soon-row:hover{background:#ffffff0b}
-.home-dark-run .soon-row b{border-color:#f0a279;color:#f0a279}
-.home-dark-run .soon-progress{background:#b5ccda38}
-.home-dark-run .soon-progress span{background:#f0a279}
-.home-dark-run .city-video{opacity:.58}
-.home-dark-run .city-shade{background:linear-gradient(180deg,#020914 0%,transparent 24%,transparent 75%,#030d1c 100%),linear-gradient(90deg,#020914b8 0%,#071a3170 58%,#030d1c68 100%)}
+/* Dark navy gradient for the future projects and closing invitation. */
+.soon-section,.home-main .closing-section{background:radial-gradient(circle at 88% 14%,#1b42615c 0%,transparent 33%),radial-gradient(circle at 9% 86%,#1235534d 0%,transparent 36%),linear-gradient(135deg,#020914 0%,#071a31 52%,#030d1c 100%);color:#f7f5f0}
+.soon-section .eyebrow,.home-main .closing-section .eyebrow{color:#f0a279}
+.soon-section .section-head.dark>p,.soon-row p{color:#c4d1dc}
+.soon-list,.soon-row{border-color:#b5ccda38}
+.soon-row:hover{background:#ffffff0b}
+.soon-row b{border-color:#f0a279;color:#f0a279}
+.soon-progress{background:#b5ccda38}
+.soon-progress span{background:#f0a279}
